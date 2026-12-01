@@ -14,6 +14,8 @@ document.addEventListener("DOMContentLoaded", function () {
     const stepItems = document.querySelectorAll(".wizard-stepper .step-item");
     const lineFills = [document.getElementById("lineFill1"), document.getElementById("lineFill2")];
     const toast = document.getElementById("toast");
+    const noExpCheckbox = document.getElementById("noExperience");
+    const expWrapper = document.getElementById("experienceFieldsWrapper");
 
     // Central single object updated in-place
     const formData = {
@@ -26,13 +28,15 @@ document.addEventListener("DOMContentLoaded", function () {
     let currentStep = 1;
     let toastTimer;
     let uploadedFile = null;
+    const loggedSections = new Set();
+    window.allFormData = Array.isArray(window.allFormData) ? window.allFormData : [];
 
     // Mobile Number Validator (10 digits, optional +91 / country code)
     function isValidMobile(phoneStr) {
         if (!phoneStr) return false;
         const cleaned = phoneStr.replace(/[\s\-\(\)\.]/g, "");
         const indianPattern = /^(\+91|91|0)?[6-9]\d{9}$/;
-        const intlPattern = /^\+?[1-9]\d{9,14}$/;
+        const intlPattern = /^\+?[1-9]\d{9,9}$/;
         return indianPattern.test(cleaned) || intlPattern.test(cleaned);
     }
 
@@ -60,27 +64,115 @@ document.addEventListener("DOMContentLoaded", function () {
 
     if (phoneInput) {
         phoneInput.addEventListener("input", () => {
+            // maxlength handles typing; trim pasted or programmatically entered values too.
+            phoneInput.value = phoneInput.value.replace(/\D/g, "").slice(0, 10);
             updatePhoneHint();
             validateCurrentStep();
         });
     }
 
-    // "No Experience" Checkbox Handling
-    const noExpCheckbox = document.getElementById("noExperience");
-    const expWrapper = document.getElementById("experienceFieldsWrapper");
+    const linkedinInput = document.getElementById("linkedinUrl");
+    const linkedinHint = document.getElementById("linkedinHint");
 
-    if (noExpCheckbox) {
-        noExpCheckbox.addEventListener("change", function () {
-            if (this.checked) {
-                expWrapper.classList.add("disabled-experience");
-                showPopup("Fresher Selected", "Experience fields skipped. Values will store as null.");
-            } else {
-                expWrapper.classList.remove("disabled-experience");
-            }
-            validateCurrentStep();
-        });
+    function isValidLinkedInUrl(value) {
+        return /^https:\/\/(www\.)?linkedin\.com\/in\/[A-Za-z0-9_%.-]+\/?$/i.test(value.trim());
     }
 
+    function updateLinkedInHint(showEmpty = false) {
+        const value = linkedinInput.value.trim();
+        const valid = isValidLinkedInUrl(value);
+        linkedinHint.hidden = valid || (!value && !showEmpty);
+        linkedinInput.setAttribute("aria-invalid", String(!valid && (!!value || showEmpty)));
+        return valid;
+    }
+
+    linkedinInput.addEventListener("input", () => {
+        updateLinkedInHint();
+        validateCurrentStep();
+    });
+    linkedinInput.addEventListener("blur", () => updateLinkedInHint(true));
+
+    const marksInput = document.getElementById("cgpaOrPercentage");
+    const marksHint = document.getElementById("marksHint");
+
+    function validateMarks(showEmpty = false) {
+        const value = marksInput.value.trim();
+        const numericValue = Number(value);
+        const validFormat = /^\d+(\.\d{1,2})?$/.test(value);
+        const valid = value !== "" && validFormat && Number.isFinite(numericValue) && numericValue >= 0 && numericValue <= 100;
+        marksHint.hidden = valid || (!value && !showEmpty);
+        marksInput.setAttribute("aria-invalid", String(!valid && (!!value || showEmpty)));
+        return valid;
+    }
+
+    marksInput.addEventListener("input", () => {
+        validateMarks();
+        validateCurrentStep();
+    });
+    marksInput.addEventListener("blur", () => validateMarks(true));
+
+    const githubInput = document.getElementById("portfolioUrl");
+    const githubHint = document.getElementById("githubHint");
+
+    function isValidGitHubUrl(value) {
+        return /^https:\/\/(www\.)?github\.com\/[A-Za-z0-9-]+\/?$/i.test(value.trim());
+    }
+
+    function updateGitHubHint() {
+        const value = githubInput.value.trim();
+        const valid = !value || isValidGitHubUrl(value);
+        githubHint.hidden = valid;
+        githubInput.setAttribute("aria-invalid", String(!valid));
+        return valid;
+    }
+
+    githubInput.addEventListener("input", () => {
+        updateGitHubHint();
+        validateCurrentStep();
+    });
+    githubInput.addEventListener("blur", updateGitHubHint);
+
+
+ 
+ const dobInput = document.getElementById('dob');
+    const ageInput = document.getElementById('age');
+    const ageError = document.getElementById('ageError');
+
+    function validateAge() {
+      const age = Number(ageInput.value);
+      const isValid = ageInput.value !== '' && Number.isInteger(age) && age >= 0 && age < 100;
+      ageError.hidden = isValid || ageInput.value === '';
+      ageInput.setAttribute('aria-invalid', String(!isValid && ageInput.value !== ''));
+      return isValid;
+    }
+
+    // Prevent selecting future dates
+    dobInput.max = new Date().toISOString().split('T')[0];
+
+    dobInput.addEventListener('change', function () {
+      if (!this.value) {
+        ageInput.value = '';
+        validateAge();
+        validateCurrentStep();
+        return;
+      }
+
+      // Split the YYYY-MM-DD string to avoid UTC timezone offset bugs
+      const [year, month, day] = this.value.split('-').map(Number);
+      const today = new Date();
+      
+      let age = today.getFullYear() - year;
+      const monthDiff = (today.getMonth() + 1) - month;
+
+      // Subtract 1 if the birthday hasn't occurred yet this year
+      if (monthDiff < 0 || (monthDiff === 0 && today.getDate() < day)) {
+        age--;
+      }
+
+      ageInput.value = age >= 0 ? age : '';
+      validateAge();
+      validateCurrentStep();
+    });
     // Popup Toast Message (no browser alert dialog)
     function showPopup(title, msg, isError = false) {
         document.getElementById("toastTitle").textContent = title;
@@ -110,8 +202,22 @@ document.addEventListener("DOMContentLoaded", function () {
         return hasUpper && hasNumber && hasSpecial;
     }
 
+    const passwordHint = document.getElementById("passwordHint");
+
+    function updatePasswordHint(showEmpty = false) {
+        const value = pwdInput.value;
+        const valid = value.length >= 6 && isValidPassword(value);
+        passwordHint.hidden = valid || (!value && !showEmpty);
+        pwdInput.setAttribute("aria-invalid", String(!valid && (!!value || showEmpty)));
+        return valid;
+    }
+
     if (pwdInput) {
-        pwdInput.addEventListener("input", validateCurrentStep);
+        pwdInput.addEventListener("input", () => {
+            updatePasswordHint();
+            validateCurrentStep();
+        });
+        pwdInput.addEventListener("blur", () => updatePasswordHint(true));
     }
 
     // Range Slider Live Value
@@ -147,12 +253,27 @@ document.addEventListener("DOMContentLoaded", function () {
     if (resumeInput) resumeInput.addEventListener("change", (e) => setResume(e.target.files[0]));
     if (clearFileBtn) clearFileBtn.addEventListener("click", (e) => { e.stopPropagation(); setResume(null); });
 
+    // When No Experience is selected, disable the experience controls so
+    // browser-required fields do not block submission and cannot be edited.
+    function updateExperienceFields() {
+        const skipExperience = noExpCheckbox.checked;
+        expWrapper.classList.toggle("disabled-experience", skipExperience);
+        expWrapper.querySelectorAll("input, select, textarea, button").forEach((control) => {
+            control.disabled = skipExperience;
+        });
+        validateCurrentStep();
+    }
+
+    noExpCheckbox.addEventListener("change", updateExperienceFields);
+    updateExperienceFields();
+
     // Validate a section
     function validateSection(stepNum) {
         const stepEl = steps[stepNum - 1];
 
         // Specific Section 1 validation (includes mobile number & password condition check)
         if (stepNum === 1) {
+            if (!updatePasswordHint(true)) return false;
             const inputs = stepEl.querySelectorAll("input[required], select[required], textarea[required]");
             for (let input of inputs) {
                 if (input.type === "checkbox") {
@@ -161,6 +282,7 @@ document.addEventListener("DOMContentLoaded", function () {
                     return false;
                 }
             }
+            if (!validateAge()) return false;
             if (!isValidMobile(form.phone.value.trim())) {
                 return false;
             }
@@ -172,6 +294,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
         // Section 2 validation
         if (stepNum === 2) {
+            if (!validateMarks(true)) return false;
             const inputs = stepEl.querySelectorAll("input[required], select[required], textarea[required]");
             for (let input of inputs) {
                 if (!input.value.trim() || !input.checkValidity()) {
@@ -196,6 +319,8 @@ document.addEventListener("DOMContentLoaded", function () {
                     return false;
                 }
             }
+            if (!updateLinkedInHint(true)) return false;
+            if (!updateGitHubHint()) return false;
             return termsChecked;
         }
 
@@ -226,7 +351,6 @@ document.addEventListener("DOMContentLoaded", function () {
             dob: form.dob.value,
             address: form.address.value.trim()
         });
-        console.log("Section 1 (Personal Details) Object:", formData.personalDetails);
     }
 
     // Update Section 2 data in the same object
@@ -240,7 +364,6 @@ document.addEventListener("DOMContentLoaded", function () {
             skills: form.skills.value.trim(),
             certifications: form.certifications.value.trim() || "None"
         });
-        console.log("Section 2 (Qualification Details) Object:", formData.qualificationDetails);
     }
 
     // Update Section 3 data in the same object (sets all to null if noExperience checked)
@@ -273,7 +396,12 @@ document.addEventListener("DOMContentLoaded", function () {
                 termsAccepted: form.terms.checked
             });
         }
-        console.log("Section 3 (Experience Details) Object:", formData.experienceDetails);
+    }
+
+    function logSectionOnce(sectionKey, label, sectionObject) {
+        if (loggedSections.has(sectionKey)) return;
+        console.log(`${label} Object:`, sectionObject);
+        loggedSections.add(sectionKey);
     }
 
     // Live validation listeners
@@ -315,6 +443,7 @@ document.addEventListener("DOMContentLoaded", function () {
             return;
         }
         saveSection1();
+        logSectionOnce("personalDetails", "Section 1 (Personal Details)", formData.personalDetails);
         showPopup("Section 1 Saved", "Personal details updated.");
         showStep(2);
     });
@@ -326,6 +455,7 @@ document.addEventListener("DOMContentLoaded", function () {
             return;
         }
         saveSection2();
+        logSectionOnce("qualificationDetails", "Section 2 (Qualification Details)", formData.qualificationDetails);
         showPopup("Section 2 Saved", "Qualification details updated.");
         showStep(3);
     });
@@ -341,10 +471,10 @@ document.addEventListener("DOMContentLoaded", function () {
         saveSection3();
         formData.submittedAt = new Date().toISOString();
 
-        // Output final data in console in pure Object format (NO table format)
-        console.log("Final Submitted Data :", formData);
-
-        window.allFormData = formData;
+        // Keep each completed application as one object inside the submissions array.
+        const submittedProfile = JSON.parse(JSON.stringify(formData));
+        window.allFormData.push(submittedProfile);
+        console.log("Submitted profiles:", window.allFormData);
 
         // Turn Button 1, 2, AND 3 to Green (Completed)
         stepItems.forEach(item => {
@@ -379,7 +509,7 @@ document.addEventListener("DOMContentLoaded", function () {
         if (stepNum === 3) {
             if (noExpCheckbox) {
                 noExpCheckbox.checked = false;
-                expWrapper.classList.remove("disabled-experience");
+                updateExperienceFields();
             }
             setResume(null);
             document.getElementById("termsCheckbox").checked = false;
@@ -397,10 +527,11 @@ document.addEventListener("DOMContentLoaded", function () {
     // Reset whole form from success card
     document.getElementById("startOverBtn").addEventListener("click", () => {
         form.reset();
+        loggedSections.clear();
         setResume(null);
         if (noExpCheckbox) {
             noExpCheckbox.checked = false;
-            expWrapper.classList.remove("disabled-experience");
+            updateExperienceFields();
         }
         phoneHint.textContent = "Enter a valid 10-digit mobile number";
         phoneHint.className = "phone-hint";

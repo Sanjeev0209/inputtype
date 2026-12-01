@@ -25,7 +25,7 @@
             <header class="header">
                 <div class="header-brand-row">
                     <div class="pill-badge">
-                        <img src="LYFnGO_revamp_Logo.svg" alt="LYFnGO Logo">
+                        <img src="logo1.png" alt="LYFnGO Logo">
                     </div>
                     <div class="header-text">
                         <h2>Application Form</h2>
@@ -116,30 +116,12 @@
                             <label for="password">Password <span class="required-star">*</span></label>
                             <div class="input-box">
                                 <i class="fa-solid fa-lock icon"></i>
-                                <input type="password" id="password" name="password" placeholder="Enter password" required minlength="6">
+                                <input type="password" id="password" name="password" placeholder="Enter password" required minlength="6" aria-describedby="passwordHint">
                                 <button type="button" class="eye-btn" id="togglePasswordBtn" title="Show/Hide Password">
                                     <i class="fa-regular fa-eye"></i>
                                 </button>
                             </div>
-                        </div>
-
-                        <!-- Age -->
-                        <div class="field">
-                            <label for="age">Age <span class="required-star">*</span></label>
-                            <div class="input-box">
-                                <i class="fa-solid fa-hashtag icon"></i>
-                                <input type="number" id="age" name="age" placeholder="22" min="16" max="100" required>
-                            </div>
-                        </div>
-
-                        <!-- Phone Number (with Mobile Validation) -->
-                        <div class="field">
-                            <label for="phone">Mobile Number <span class="required-star">*</span></label>
-                            <div class="input-box">
-                                <i class="fa-solid fa-phone icon"></i>
-                                <input type="tel" id="phone" name="phone" placeholder="e.g. 9876543210" required maxlength="15">
-                            </div>
-                            <span class="phone-hint" id="phoneHint">Enter a valid 10-digit mobile number</span>
+                            <span class="password-hint" id="passwordHint" role="alert" aria-live="polite" hidden>Password must be at least 6 characters and include an uppercase letter, a number, and a special character.</span>
                         </div>
 
                         <!-- Date of Birth -->
@@ -149,6 +131,27 @@
                                 <i class="fa-regular fa-calendar icon"></i>
                                 <input type="date" id="dob" name="dob" required>
                             </div>
+                        </div>
+                       
+
+                        <!-- Phone Number (with Mobile Validation) -->
+                        <div class="field">
+                            <label for="phone">Mobile Number <span class="required-star">*</span></label>
+                            <div class="input-box">
+                                <i class="fa-solid fa-phone icon"></i>
+                                <input type="tel" inputmode="numeric" pattern="[0-9]{10}" id="phone" name="phone" placeholder="e.g. 9876543210" required maxlength="10">
+                            </div>
+                            <span class="phone-hint" id="phoneHint">Enter a valid 10-digit mobile number</span>
+                        </div>
+
+                         <!-- Age -->
+                        <div class="field">
+                            <label for="age">Age <span class="required-star">*</span></label>
+                            <div class="input-box">
+                                <i class="fa-solid fa-hashtag icon"></i>
+                                <input type="number" id="age" name="age" placeholder="22" readonly aria-describedby="ageError">
+                            </div>
+                            <span class="age-error" id="ageError" role="alert" aria-live="polite" hidden>Please enter the correct age (less than 100).</span>
                         </div>
 
                         <!-- Gender Radio Buttons -->
@@ -252,8 +255,9 @@
                             <label for="cgpaOrPercentage">Percentage / CGPA <span class="required-star">*</span></label>
                             <div class="input-box">
                                 <i class="fa-solid fa-percent icon"></i>
-                                <input type="number" step="0.01" min="0" max="100" id="cgpaOrPercentage" name="cgpaOrPercentage" placeholder="e.g. 8.75 or 85" required>
+                                <input type="number" step="0.01" min="0" max="100" id="cgpaOrPercentage" name="cgpaOrPercentage" placeholder="e.g. 8.75 or 85" required aria-describedby="marksHint">
                             </div>
+                            <span class="marks-hint" id="marksHint" role="alert" aria-live="polite" hidden>Enter CGPA from 0 to 10 or percentage from 0 to 100, with up to 2 decimal places.</span>
                         </div>
 
                         <!-- Key Skills -->
@@ -358,8 +362,9 @@
                                 <label for="linkedinUrl">LinkedIn URL <span class="required-star">*</span></label>
                                 <div class="input-box">
                                     <i class="fa-brands fa-linkedin icon" style="color: #0077b5;"></i>
-                                    <input type="url" id="linkedinUrl" name="linkedinUrl" placeholder="https://linkedin.com/in/username" required>
+                                    <input type="url" id="linkedinUrl" name="linkedinUrl" placeholder="https://www.linkedin.com/in/username" required aria-describedby="linkedinHint">
                                 </div>
+                                <span class="linkedin-hint" id="linkedinHint" role="alert" aria-live="polite" hidden>Please enter a LinkedIn profile URL in this format: https://www.linkedin.com/in/username</span>
                             </div>
 
                             <!-- Portfolio / GitHub Profile Link (Optional) -->
@@ -367,8 +372,9 @@
                                 <label for="portfolioUrl">Portfolio / GitHub (Optional)</label>
                                 <div class="input-box">
                                     <i class="fa-brands fa-github icon"></i>
-                                    <input type="url" id="portfolioUrl" name="portfolioUrl" placeholder="https://github.com/username">
+                                    <input type="url" id="portfolioUrl" name="portfolioUrl" placeholder="https://github.com/username" aria-describedby="githubHint">
                                 </div>
+                                <span class="linkedin-hint" id="githubHint" role="alert" aria-live="polite" hidden>Please enter a GitHub profile URL in this format: https://github.com/username</span>
                             </div>
 
                             <!-- Upload Resume File Dropzone -->
