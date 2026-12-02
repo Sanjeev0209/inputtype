@@ -389,6 +389,13 @@ body {
     margin-top: 1px;
 }
 
+.email-hint {
+    font-size: 0.72rem;
+    color: var(--danger);
+    font-weight: 600;
+    margin-top: 1px;
+}
+
 /* "No Experience" Checkbox Card */
 .no-exp-container {
     background: #f8fafc;

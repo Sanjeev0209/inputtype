@@ -203,6 +203,22 @@ document.addEventListener("DOMContentLoaded", function () {
     }
 
     const passwordHint = document.getElementById("passwordHint");
+    const emailInput = document.getElementById("email");
+    const emailHint = document.getElementById("emailHint");
+
+    function updateEmailHint(showEmpty = false) {
+        const value = emailInput.value.trim();
+        const valid = value !== "" && emailInput.validity.valid;
+        emailHint.hidden = valid || (!value && !showEmpty);
+        emailInput.setAttribute("aria-invalid", String(!valid && (!!value || showEmpty)));
+        return valid;
+    }
+
+    emailInput.addEventListener("input", () => {
+        updateEmailHint();
+        validateCurrentStep();
+    });
+    emailInput.addEventListener("blur", () => updateEmailHint(true));
 
     function updatePasswordHint(showEmpty = false) {
         const value = pwdInput.value;
@@ -273,6 +289,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
         // Specific Section 1 validation (includes mobile number & password condition check)
         if (stepNum === 1) {
+            if (!updateEmailHint(true)) return false;
             if (!updatePasswordHint(true)) return false;
             const inputs = stepEl.querySelectorAll("input[required], select[required], textarea[required]");
             for (let input of inputs) {
@@ -545,4 +562,17 @@ document.addEventListener("DOMContentLoaded", function () {
 
     // Initial validation check
     validateCurrentStep();
+});
+
+const passingYear = document.getElementById("passingYear");
+
+// Allow only digits (0-9)
+passingYear.addEventListener("input", function () {
+
+    // Remove letters and special characters
+    this.value = this.value.replace(/[^0-9]/g, "");
+
+    // Allow maximum 4 digits
+    this.value = this.value.slice(0, 4);
+
 });

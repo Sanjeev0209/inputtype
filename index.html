@@ -107,8 +107,9 @@
                             <label for="email">Email Address <span class="required-star">*</span></label>
                             <div class="input-box">
                                 <i class="fa-regular fa-envelope icon"></i>
-                                <input type="email" id="email" name="email" placeholder="sanjeev@gmail.com" required>
+                                <input type="email" id="email" name="email" placeholder="sanjeev@gmail.com" required aria-describedby="emailHint">
                             </div>
+                            <span class="email-hint" id="emailHint" role="alert" aria-live="polite" hidden>Please enter a valid email address, for example name@example.com.</span>
                         </div>
 
                         <!-- Password Field -->
@@ -246,7 +247,15 @@
                             <label for="passingYear">Year of Passing <span class="required-star">*</span></label>
                             <div class="input-box">
                                 <i class="fa-regular fa-calendar-check icon"></i>
-                                <input type="number" id="passingYear" name="passingYear" placeholder="2024" min="1980" max="2032" required>
+                                <input
+    type="text"
+    id="passingYear"
+    name="passingYear"
+    placeholder="2024"
+    maxlength="4"
+    inputmode="numeric"
+    required
+>
                             </div>
                         </div>
 
