@@ -31,6 +31,25 @@ document.addEventListener("DOMContentLoaded", function () {
     const loggedSections = new Set();
     window.allFormData = Array.isArray(window.allFormData) ? window.allFormData : [];
 
+    const VALIDATION_DEBOUNCE_DELAY = 2000;
+    const debouncedInputValidators = new Map();
+
+    function debounce(callback, delay = VALIDATION_DEBOUNCE_DELAY) {
+        let timerId;
+        const debounced = (...args) => {
+            clearTimeout(timerId);
+            timerId = setTimeout(() => {
+                timerId = undefined;
+                callback(...args);
+            }, delay);
+        };
+        debounced.cancel = () => {
+            clearTimeout(timerId);
+            timerId = undefined;
+        };
+        return debounced;
+    }
+
     // Mobile Number Validator (10 digits, optional +91 / country code)
     function isValidMobile(phoneStr) {
         if (!phoneStr) return false;
@@ -49,6 +68,7 @@ document.addEventListener("DOMContentLoaded", function () {
         if (!val) {
             phoneHint.textContent = "Enter a valid 10-digit mobile number";
             phoneHint.className = "phone-hint";
+            phoneInput.removeAttribute("aria-invalid");
             return false;
         }
         const valid = isValidMobile(val);
@@ -59,16 +79,8 @@ document.addEventListener("DOMContentLoaded", function () {
             phoneHint.textContent = "Valid mobile number ✓";
             phoneHint.className = "phone-hint valid";
         }
+        phoneInput.setAttribute("aria-invalid", String(!valid));
         return valid;
-    }
-
-    if (phoneInput) {
-        phoneInput.addEventListener("input", () => {
-            // maxlength handles typing; trim pasted or programmatically entered values too.
-            phoneInput.value = phoneInput.value.replace(/\D/g, "").slice(0, 10);
-            updatePhoneHint();
-            validateCurrentStep();
-        });
     }
 
     const linkedinInput = document.getElementById("linkedinUrl");
@@ -78,38 +90,41 @@ document.addEventListener("DOMContentLoaded", function () {
         return /^https:\/\/(www\.)?linkedin\.com\/in\/[A-Za-z0-9_%.-]+\/?$/i.test(value.trim());
     }
 
-    function updateLinkedInHint(showEmpty = false) {
+    function updateLinkedInHint() {
         const value = linkedinInput.value.trim();
         const valid = isValidLinkedInUrl(value);
-        linkedinHint.hidden = valid || (!value && !showEmpty);
-        linkedinInput.setAttribute("aria-invalid", String(!valid && (!!value || showEmpty)));
+        linkedinHint.hidden = valid || !value;
+        linkedinInput.setAttribute("aria-invalid", String(!!value && !valid));
         return valid;
     }
 
-    linkedinInput.addEventListener("input", () => {
+    linkedinInput.addEventListener("blur", () => {
+        debouncedInputValidators.get(linkedinInput)?.cancel();
         updateLinkedInHint();
-        validateCurrentStep();
     });
-    linkedinInput.addEventListener("blur", () => updateLinkedInHint(true));
 
     const marksInput = document.getElementById("cgpaOrPercentage");
     const marksHint = document.getElementById("marksHint");
 
-    function validateMarks(showEmpty = false) {
+    function isValidMarks(value) {
+        const trimmed = value.trim();
+        const numericValue = Number(trimmed);
+        const validFormat = /^\d+(\.\d{1,2})?$/.test(trimmed);
+        return trimmed !== "" && validFormat && Number.isFinite(numericValue) && numericValue >= 0 && numericValue <= 100;
+    }
+
+    function validateMarks() {
         const value = marksInput.value.trim();
-        const numericValue = Number(value);
-        const validFormat = /^\d+(\.\d{1,2})?$/.test(value);
-        const valid = value !== "" && validFormat && Number.isFinite(numericValue) && numericValue >= 0 && numericValue <= 100;
-        marksHint.hidden = valid || (!value && !showEmpty);
-        marksInput.setAttribute("aria-invalid", String(!valid && (!!value || showEmpty)));
+        const valid = isValidMarks(value);
+        marksHint.hidden = valid || !value;
+        marksInput.setAttribute("aria-invalid", String(!!value && !valid));
         return valid;
     }
 
-    marksInput.addEventListener("input", () => {
+    marksInput.addEventListener("blur", () => {
+        debouncedInputValidators.get(marksInput)?.cancel();
         validateMarks();
-        validateCurrentStep();
     });
-    marksInput.addEventListener("blur", () => validateMarks(true));
 
     const githubInput = document.getElementById("portfolioUrl");
     const githubHint = document.getElementById("githubHint");
@@ -126,52 +141,61 @@ document.addEventListener("DOMContentLoaded", function () {
         return valid;
     }
 
-    githubInput.addEventListener("input", () => {
+    githubInput.addEventListener("blur", () => {
+        debouncedInputValidators.get(githubInput)?.cancel();
         updateGitHubHint();
-        validateCurrentStep();
     });
-    githubInput.addEventListener("blur", updateGitHubHint);
 
+    const passingYearInput = document.getElementById("passingYear");
 
- 
- const dobInput = document.getElementById('dob');
-    const ageInput = document.getElementById('age');
-    const ageError = document.getElementById('ageError');
+    function isValidPassingYear(value) {
+        return /^\d{4}$/.test(value.trim());
+    }
+
+    const dobInput = document.getElementById("dob");
+    const ageInput = document.getElementById("age");
+    const ageError = document.getElementById("ageError");
+
+    function isValidAge() {
+        const age = Number(ageInput.value);
+        return ageInput.value !== "" && Number.isInteger(age) && age >= 0 && age < 100;
+    }
 
     function validateAge() {
-      const age = Number(ageInput.value);
-      const isValid = ageInput.value !== '' && Number.isInteger(age) && age >= 0 && age < 100;
-      ageError.hidden = isValid || ageInput.value === '';
-      ageInput.setAttribute('aria-invalid', String(!isValid && ageInput.value !== ''));
-      return isValid;
+        const isValid = isValidAge();
+        ageError.hidden = isValid || ageInput.value === "";
+        ageInput.setAttribute("aria-invalid", String(!isValid && ageInput.value !== ""));
+        return isValid;
     }
 
     // Prevent selecting future dates
-    dobInput.max = new Date().toISOString().split('T')[0];
+    dobInput.max = new Date().toISOString().split("T")[0];
 
-    dobInput.addEventListener('change', function () {
-      if (!this.value) {
-        ageInput.value = '';
-        validateAge();
+    function syncAgeFromDob() {
+        if (!dobInput.value) {
+            ageInput.value = "";
+            return;
+        }
+
+        // Split the YYYY-MM-DD string to avoid UTC timezone offset bugs
+        const [year, month, day] = dobInput.value.split("-").map(Number);
+        const today = new Date();
+
+        let age = today.getFullYear() - year;
+        const monthDiff = (today.getMonth() + 1) - month;
+
+        // Subtract 1 if the birthday hasn't occurred yet this year
+        if (monthDiff < 0 || (monthDiff === 0 && today.getDate() < day)) {
+            age--;
+        }
+
+        ageInput.value = age >= 0 ? age : "";
+    }
+
+    dobInput.addEventListener("change", () => {
+        syncAgeFromDob();
+        debouncedInputValidators.get(dobInput)?.();
         validateCurrentStep();
-        return;
-      }
-
-      // Split the YYYY-MM-DD string to avoid UTC timezone offset bugs
-      const [year, month, day] = this.value.split('-').map(Number);
-      const today = new Date();
-      
-      let age = today.getFullYear() - year;
-      const monthDiff = (today.getMonth() + 1) - month;
-
-      // Subtract 1 if the birthday hasn't occurred yet this year
-      if (monthDiff < 0 || (monthDiff === 0 && today.getDate() < day)) {
-        age--;
-      }
-
-      ageInput.value = age >= 0 ? age : '';
-      validateAge();
-      validateCurrentStep();
     });
     // Popup Toast Message (no browser alert dialog)
     function showPopup(title, msg, isError = false) {
@@ -206,35 +230,103 @@ document.addEventListener("DOMContentLoaded", function () {
     const emailInput = document.getElementById("email");
     const emailHint = document.getElementById("emailHint");
 
-    function updateEmailHint(showEmpty = false) {
+    function isValidEmailFormat(value) {
+        return /^[^\s@]+@[^\s@]+\.[A-Za-z]{2,}$/.test(value.trim());
+    }
+
+    function updateEmailHint() {
         const value = emailInput.value.trim();
-        const valid = value !== "" && emailInput.validity.valid;
-        emailHint.hidden = valid || (!value && !showEmpty);
-        emailInput.setAttribute("aria-invalid", String(!valid && (!!value || showEmpty)));
+        const valid = value !== "" && emailInput.validity.valid && isValidEmailFormat(value);
+        emailHint.hidden = valid || !value;
+        emailInput.setAttribute("aria-invalid", String(!!value && !valid));
         return valid;
     }
 
-    emailInput.addEventListener("input", () => {
-        updateEmailHint();
-        validateCurrentStep();
-    });
-    emailInput.addEventListener("blur", () => updateEmailHint(true));
+    function isPasswordValid(pwd) {
+        return pwd.length >= 6 && isValidPassword(pwd);
+    }
 
-    function updatePasswordHint(showEmpty = false) {
+    function updatePasswordHint() {
         const value = pwdInput.value;
-        const valid = value.length >= 6 && isValidPassword(value);
-        passwordHint.hidden = valid || (!value && !showEmpty);
-        pwdInput.setAttribute("aria-invalid", String(!valid && (!!value || showEmpty)));
+        const valid = isPasswordValid(value);
+        passwordHint.hidden = valid || !value;
+        pwdInput.setAttribute("aria-invalid", String(!!value && !valid));
         return valid;
     }
 
     if (pwdInput) {
-        pwdInput.addEventListener("input", () => {
+        pwdInput.addEventListener("blur", () => {
+            debouncedInputValidators.get(pwdInput)?.cancel();
             updatePasswordHint();
-            validateCurrentStep();
         });
-        pwdInput.addEventListener("blur", () => updatePasswordHint(true));
     }
+
+    function validateInputCondition(input) {
+        if (!input || input.type === "hidden" || input.disabled) return true;
+
+        switch (input.id) {
+            case "email":
+                return updateEmailHint();
+            case "password":
+                return updatePasswordHint();
+            case "phone":
+                return updatePhoneHint();
+            case "dob":
+            case "age":
+                return validateAge();
+            case "cgpaOrPercentage":
+                return validateMarks();
+            case "linkedinUrl":
+                return updateLinkedInHint();
+            case "portfolioUrl":
+                return updateGitHubHint();
+            case "passingYear": {
+                const value = input.value.trim();
+                const valid = isValidPassingYear(value);
+                input.setAttribute("aria-invalid", String(value !== "" && !valid));
+                return valid;
+            }
+            case "resumeFile":
+                return Boolean(uploadedFile);
+            default: {
+                if (input.type === "checkbox") {
+                    const valid = !input.required || input.checked;
+                    input.setAttribute("aria-invalid", String(!valid));
+                    return valid;
+                }
+                if (input.type === "radio" || input.type === "range") {
+                    return true;
+                }
+                const value = input.value.trim();
+                const valid = input.required
+                    ? value !== "" && input.checkValidity()
+                    : !value || input.checkValidity();
+                input.setAttribute("aria-invalid", String(value !== "" && !valid));
+                return valid;
+            }
+        }
+    }
+
+    // Attach a 2-second debounced condition validator to every <input> tag in the form
+    form.querySelectorAll('input:not([type="hidden"])').forEach((input) => {
+        const debouncedValidate = debounce(() => {
+            validateInputCondition(input);
+            validateCurrentStep();
+        }, VALIDATION_DEBOUNCE_DELAY);
+
+        debouncedInputValidators.set(input, debouncedValidate);
+
+        input.addEventListener("input", () => {
+            if (input.id === "phone") {
+                input.value = input.value.replace(/\D/g, "").slice(0, 10);
+            } else if (input.id === "passingYear") {
+                input.value = input.value.replace(/[^0-9]/g, "").slice(0, 4);
+            } else if (input.id === "dob") {
+                syncAgeFromDob();
+            }
+            debouncedValidate();
+        });
+    });
 
     // Range Slider Live Value
     const expSlider = document.getElementById("yearsOfExperience");
@@ -289,8 +381,8 @@ document.addEventListener("DOMContentLoaded", function () {
 
         // Specific Section 1 validation (includes mobile number & password condition check)
         if (stepNum === 1) {
-            if (!updateEmailHint(true)) return false;
-            if (!updatePasswordHint(true)) return false;
+            if (!emailInput.value.trim() || !emailInput.validity.valid || !isValidEmailFormat(emailInput.value)) return false;
+            if (!isPasswordValid(pwdInput.value)) return false;
             const inputs = stepEl.querySelectorAll("input[required], select[required], textarea[required]");
             for (let input of inputs) {
                 if (input.type === "checkbox") {
@@ -299,11 +391,8 @@ document.addEventListener("DOMContentLoaded", function () {
                     return false;
                 }
             }
-            if (!validateAge()) return false;
+            if (!isValidAge()) return false;
             if (!isValidMobile(form.phone.value.trim())) {
-                return false;
-            }
-            if (!isValidPassword(form.password.value)) {
                 return false;
             }
             return true;
@@ -311,7 +400,8 @@ document.addEventListener("DOMContentLoaded", function () {
 
         // Section 2 validation
         if (stepNum === 2) {
-            if (!validateMarks(true)) return false;
+            if (!isValidMarks(marksInput.value)) return false;
+            if (passingYearInput && !isValidPassingYear(passingYearInput.value)) return false;
             const inputs = stepEl.querySelectorAll("input[required], select[required], textarea[required]");
             for (let input of inputs) {
                 if (!input.value.trim() || !input.checkValidity()) {
@@ -336,8 +426,8 @@ document.addEventListener("DOMContentLoaded", function () {
                     return false;
                 }
             }
-            if (!updateLinkedInHint(true)) return false;
-            if (!updateGitHubHint()) return false;
+            if (!isValidLinkedInUrl(linkedinInput.value)) return false;
+            if (githubInput.value.trim() && !isValidGitHubUrl(githubInput.value)) return false;
             return termsChecked;
         }
 
@@ -509,18 +599,30 @@ document.addEventListener("DOMContentLoaded", function () {
         showPopup("Application Submitted!", "All sections stored.");
     });
 
+    function resetValidationState(containerEl) {
+        containerEl.querySelectorAll("input").forEach((input) => {
+            debouncedInputValidators.get(input)?.cancel();
+            input.removeAttribute("aria-invalid");
+        });
+    }
+
     // Clear Button Handler for each section
     function clearSection(stepNum) {
         const stepEl = steps[stepNum - 1];
-        stepEl.querySelectorAll("input:not([type=radio]), select, textarea").forEach(el => el.value = "");
+        resetValidationState(stepEl);
+        stepEl.querySelectorAll("input:not([type=radio]):not([type=checkbox]), select, textarea").forEach(el => el.value = "");
         if (stepNum === 1) {
             const male = stepEl.querySelector('input[name="gender"][value="Male"]');
             if (male) male.checked = true;
             phoneHint.textContent = "Enter a valid 10-digit mobile number";
             phoneHint.className = "phone-hint";
+            emailHint.hidden = true;
+            passwordHint.hidden = true;
+            ageError.hidden = true;
             formData.personalDetails = {};
         }
         if (stepNum === 2) {
+            marksHint.hidden = true;
             formData.qualificationDetails = {};
         }
         if (stepNum === 3) {
@@ -531,6 +633,8 @@ document.addEventListener("DOMContentLoaded", function () {
             setResume(null);
             document.getElementById("termsCheckbox").checked = false;
             if (expSlider) { expSlider.value = 2; expBadge.textContent = "2 Years"; }
+            linkedinHint.hidden = true;
+            githubHint.hidden = true;
             formData.experienceDetails = {};
         }
         validateCurrentStep();
@@ -543,6 +647,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
     // Reset whole form from success card
     document.getElementById("startOverBtn").addEventListener("click", () => {
+        resetValidationState(form);
         form.reset();
         loggedSections.clear();
         setResume(null);
@@ -552,6 +657,12 @@ document.addEventListener("DOMContentLoaded", function () {
         }
         phoneHint.textContent = "Enter a valid 10-digit mobile number";
         phoneHint.className = "phone-hint";
+        emailHint.hidden = true;
+        passwordHint.hidden = true;
+        ageError.hidden = true;
+        marksHint.hidden = true;
+        linkedinHint.hidden = true;
+        githubHint.hidden = true;
         formData.personalDetails = {};
         formData.qualificationDetails = {};
         formData.experienceDetails = {};
@@ -562,17 +673,4 @@ document.addEventListener("DOMContentLoaded", function () {
 
     // Initial validation check
     validateCurrentStep();
-});
-
-const passingYear = document.getElementById("passingYear");
-
-// Allow only digits (0-9)
-passingYear.addEventListener("input", function () {
-
-    // Remove letters and special characters
-    this.value = this.value.replace(/[^0-9]/g, "");
-
-    // Allow maximum 4 digits
-    this.value = this.value.slice(0, 4);
-
 });

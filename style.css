@@ -492,6 +492,16 @@ body {
     box-shadow: 0 0 0 3px var(--primary-glow);
 }
 
+.input-box input[aria-invalid="true"] {
+    border-color: var(--danger);
+    background: #fef2f2;
+}
+
+.input-box input[aria-invalid="true"]:focus {
+    border-color: var(--danger);
+    box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.18);
+}
+
 .input-box:focus-within .icon {
     color: var(--primary);
 }
